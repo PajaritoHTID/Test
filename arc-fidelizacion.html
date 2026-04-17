@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ARC — Tarjeta de Fidelización</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f4;color:#1c1c1a;min-height:100vh}
+  .container{max-width:700px;margin:0 auto;padding:1.5rem}
+  .header{text-align:center;margin-bottom:1.5rem;padding:1.5rem;background:#fff;border-radius:12px;border:1px solid #e5e5e3}
+  .arc-logo{font-size:32px;font-weight:600;letter-spacing:4px}
+  .arc-sub{font-size:12px;color:#888780;margin-top:6px;letter-spacing:2px;text-transform:uppercase}
+  .search-box{display:flex;gap:8px;margin-bottom:1.25rem}
+  .search-box input{flex:1;border:1px solid #d3d1c7;border-radius:8px;padding:9px 12px;font-size:14px;font-family:inherit;background:#fff;outline:none}
+  .search-box input:focus{border-color:#888}
+  .btn{padding:8px 16px;border-radius:8px;border:1px solid #d3d1c7;background:#fff;cursor:pointer;font-size:13px;font-family:inherit;color:#1c1c1a}
+  .btn:hover{background:#f5f5f4}
+  .btn-primary{background:#1c1c1a;color:#fff;border-color:transparent}
+  .btn-primary:hover{background:#333}
+  .btn-danger{color:#A32D2D;border-color:#F7C1C1}
+  .btn-danger:hover{background:#FCEBEB}
+  .btn-purple{background:#534AB7;color:#fff;border-color:transparent}
+  .btn-purple:hover{background:#3C3489}
+  .admin-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;padding:10px 14px;background:#f1efe8;border-radius:8px;border:1px solid #e5e5e3}
+  .admin-badge{font-size:12px;color:#534AB7;font-weight:600}
+  .admin-actions{display:flex;gap:8px}
+  .member-card{background:#fff;border:1px solid #e5e5e3;border-radius:12px;padding:1.25rem;margin-bottom:10px}
+  .member-header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .avatar{width:42px;height:42px;border-radius:50%;background:#EEEDFE;color:#3C3489;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;flex-shrink:0}
+  .member-name{font-weight:600;font-size:15px}
+  .member-stats{font-size:12px;color:#888780;margin-top:2px}
+  .stamps-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .stamp{display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;height:56px;border-radius:8px;font-size:10px;font-weight:600;border:1.5px solid}
+  .stamp-master{background:#EEEDFE;color:#3C3489;border-color:#AFA9EC}
+  .stamp-jugador{background:#E1F5EE;color:#085041;border-color:#5DCAA5}
+  .stamp-icon{font-size:16px;margin-bottom:2px}
+  .stamp-date{font-size:9px;opacity:0.8}
+  .no-stamps{font-size:13px;color:#888780;font-style:italic}
+  .empty{text-align:center;padding:3rem;color:#888780;font-size:14px}
+  .loading{text-align:center;padding:2rem;color:#888780;font-size:14px}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100}
+  .modal{background:#fff;border-radius:12px;padding:1.5rem;width:min(400px,90vw);box-shadow:0 8px 32px rgba(0,0,0,0.15)}
+  .modal h2{font-size:17px;font-weight:600;margin-bottom:1rem}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:13px;color:#888780;margin-bottom:4px}
+  .field input,.field select{width:100%;border:1px solid #d3d1c7;border-radius:8px;padding:8px 10px;font-size:14px;font-family:inherit;background:#fff;outline:none}
+  .field input:focus,.field select:focus{border-color:#888}
+  .modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:1rem}
+  .error{font-size:13px;color:#A32D2D;margin-top:6px}
+  .legend{display:flex;gap:12px;margin-bottom:1rem;font-size:12px;color:#888780}
+  .legend-item{display:flex;align-items:center;gap:6px}
+  .legend-dot{width:12px;height:12px;border-radius:3px}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="arc-logo">ARC</div>
+    <div class="arc-sub">Club de Rol — Tarjeta de Fidelización</div>
+  </div>
+
+  <div id="admin-bar"></div>
+
+  <div class="search-box">
+    <input id="search" placeholder="Buscar socio..." oninput="render()"/>
+    <button class="btn btn-purple" onclick="showLogin()">Directiva</button>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#EEEDFE;border:1.5px solid #AFA9EC"></div>Master</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#E1F5EE;border:1.5px solid #5DCAA5"></div>Jugador</div>
+  </div>
+
+  <div id="list"><div class="loading">Cargando...</div></div>
+</div>
+
+<div id="modal-container"></div>
+
+<script>
+const SUPABASE_URL = 'https://acicwoltdrhjpembyqrq.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjaWN3b2x0ZHJoanBlbWJ5cXJxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxOTM1ODUsImV4cCI6MjA5MTc2OTU4NX0.c2WuA-EOEVj0xpvABh3_GthzIcN8RTLwGb-7z6R7MQk';
+const ADMIN_PASS = 'directiva';
+
+let members = [], stamps = [], isAdmin = false;
+
+async function api(table, method='GET', body=null, id=null) {
+  let url = `${SUPABASE_URL}/rest/v1/${table}`;
+  if (method === 'GET') url += '?order=created_at.asc';
+  if (id) url = `${SUPABASE_URL}/rest/v1/${table}?id=eq.${id}`;
+  const headers = {
+    'apikey': SUPABASE_KEY,
+    'Authorization': `Bearer ${SUPABASE_KEY}`,
+    'Content-Type': 'application/json',
+    'Prefer': 'return=representation'
+  };
+  const res = await fetch(url, {method, headers, body: body ? JSON.stringify(body) : null});
+  if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e.message || `Error ${res.status}`); }
+  if (method === 'DELETE') return;
+  return res.json();
+}
+
+async function load() {
+  try {
+    [members, stamps] = await Promise.all([api('arc_members'), api('arc_stamps')]);
+    render();
+  } catch(e) {
+    document.getElementById('list').innerHTML = `<div class="empty">Error al conectar con Supabase: ${e.message}</div>`;
+  }
+}
+
+function getInitials(name) {
+  return name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+}
+
+function formatDate(d) {
+  const dt = new Date(d);
+  return `${dt.getDate()}/${dt.getMonth()+1}/${String(dt.getFullYear()).slice(2)}`;
+}
+
+function render() {
+  const q = document.getElementById('search').value.toLowerCase();
+
+  const bar = document.getElementById('admin-bar');
+  if (isAdmin) {
+    bar.innerHTML = `<div class="admin-bar">
+      <span class="admin-badge">Modo directiva activo</span>
+      <div class="admin-actions">
+        <button class="btn btn-primary" onclick="showAddMember()">+ Socio</button>
+        <button class="btn" onclick="showAddStamp()">+ Sello</button>
+        <button class="btn btn-danger" onclick="logout()">Salir</button>
+      </div>
+    </div>`;
+  } else {
+    bar.innerHTML = '';
+  }
+
+  const filtered = members.filter(m => !q || m.name.toLowerCase().includes(q));
+  if (!filtered.length) {
+    document.getElementById('list').innerHTML = '<div class="empty">No se encontraron socios</div>';
+    return;
+  }
+
+  document.getElementById('list').innerHTML = filtered.map(m => {
+    const ms = stamps.filter(s => s.member_id === m.id);
+    const nMaster = ms.filter(s => s.role === 'master').length;
+    const nJugador = ms.filter(s => s.role === 'jugador').length;
+    const stampsHtml = ms.length === 0
+      ? '<span class="no-stamps">Sin sellos todavía</span>'
+      : ms.map(s => `
+        <div class="stamp stamp-${s.role}" title="${s.role === 'master' ? 'Master' : 'Jugador'} — ${formatDate(s.session_date)}">
+          <span class="stamp-icon">${s.role === 'master' ? '★' : '◆'}</span>
+          <span>${s.role === 'master' ? 'Master' : 'Jugador'}</span>
+          <span class="stamp-date">${formatDate(s.session_date)}</span>
+        </div>`).join('');
+
+    const adminActions = isAdmin ? `
+      <div style="margin-left:auto;display:flex;gap:6px">
+        <button class="btn" style="font-size:12px;padding:5px 10px" onclick="showAddStamp('${m.id}')">+ Sello</button>
+        <button class="btn btn-danger" style="font-size:12px;padding:5px 10px" onclick="deleteMember('${m.id}')">Eliminar</button>
+      </div>` : '';
+
+    return `<div class="member-card">
+      <div class="member-header">
+        <div class="avatar">${getInitials(m.name)}</div>
+        <div>
+          <div class="member-name">${m.name}</div>
+          <div class="member-stats">${ms.length} sello${ms.length !== 1 ? 's' : ''} · ${nMaster} master · ${nJugador} jugador</div>
+        </div>
+        ${adminActions}
+      </div>
+      <div class="stamps-grid">${stampsHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+function showLogin() {
+  document.getElementById('modal-container').innerHTML = `
+    <div class="modal-bg" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <h2>Acceso directiva</h2>
+        <div class="field"><label>Contraseña</label><input id="pwd" type="password" placeholder="Introduce la contraseña" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+        <div id="login-err" class="error"></div>
+        <div class="modal-footer">
+          <button class="btn" onclick="closeModal()">Cancelar</button>
+          <button class="btn btn-primary" onclick="doLogin()">Entrar</button>
+        </div>
+      </div>
+    </div>`;
+  setTimeout(() => document.getElementById('pwd')?.focus(), 50);
+}
+
+function doLogin() {
+  const pwd = document.getElementById('pwd').value;
+  if (pwd === ADMIN_PASS) { isAdmin = true; closeModal(); render(); }
+  else document.getElementById('login-err').textContent = 'Contraseña incorrecta';
+}
+
+function logout() { isAdmin = false; render(); }
+
+function showAddMember() {
+  document.getElementById('modal-container').innerHTML = `
+    <div class="modal-bg" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <h2>Nuevo socio</h2>
+        <div class="field"><label>Nombre completo *</label><input id="f-name" placeholder="Nombre del socio" onkeydown="if(event.key==='Enter')saveMember()"/></div>
+        <div class="modal-footer">
+          <button class="btn" onclick="closeModal()">Cancelar</button>
+          <button class="btn btn-primary" onclick="saveMember()">Guardar</button>
+        </div>
+      </div>
+    </div>`;
+  setTimeout(() => document.getElementById('f-name')?.focus(), 50);
+}
+
+async function saveMember() {
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) return alert('El nombre es obligatorio');
+  try {
+    const res = await api('arc_members', 'POST', {name});
+    if (Array.isArray(res) && res[0]) members.push(res[0]);
+    closeModal(); render();
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+function showAddStamp(preselect=null) {
+  const opts = members.map(m => `<option value="${m.id}" ${m.id===preselect?'selected':''}>${m.name}</option>`).join('');
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('modal-container').innerHTML = `
+    <div class="modal-bg" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <h2>Añadir sello</h2>
+        <div class="field"><label>Socio *</label><select id="f-member"><option value="">Selecciona socio</option>${opts}</select></div>
+        <div class="field"><label>Rol</label><select id="f-role">
+          <option value="jugador">Jugador</option>
+          <option value="master">Master</option>
+        </select></div>
+        <div class="field"><label>Fecha de sesión</label><input id="f-date" type="date" value="${today}"/></div>
+        <div class="modal-footer">
+          <button class="btn" onclick="closeModal()">Cancelar</button>
+          <button class="btn btn-primary" onclick="saveStamp()">Guardar</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function saveStamp() {
+  const member_id = document.getElementById('f-member').value;
+  const role = document.getElementById('f-role').value;
+  const session_date = document.getElementById('f-date').value;
+  if (!member_id) return alert('Selecciona un socio');
+  if (!session_date) return alert('Introduce la fecha');
+  try {
+    const res = await api('arc_stamps', 'POST', {member_id, role, session_date});
+    if (Array.isArray(res) && res[0]) stamps.push(res[0]);
+    closeModal(); render();
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function deleteMember(id) {
+  if (!confirm('¿Eliminar este socio y todos sus sellos?')) return;
+  try {
+    await api('arc_members', 'DELETE', null, id);
+    members = members.filter(m => m.id !== id);
+    stamps = stamps.filter(s => s.member_id !== id);
+    render();
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+function closeModal() { document.getElementById('modal-container').innerHTML = ''; }
+
+load();
+</script>
+</body>
+</html>
